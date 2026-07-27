@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vault — Your Accounts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link rel="icon" type="image/x-icon" href="management-service.ico">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0F1319">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#0F1319; --surface:#161B24; --surface-2:#1E2530; --border:#2A3240;
+  --text:#EDF0F4; --text-dim:#8D97A8; --text-faint:#5B6373;
+  --accent:#4FD1C5; --accent-dim:#3AA79D; --accent-glow:rgba(79,209,197,.18);
+  --amber:#E8A548; --danger:#E8636B; --success:#63C77C;
+  --hover-tint: rgba(255,255,255,.035);
+  --radius:14px; --radius-sm:9px;
+  --shadow: 0 10px 30px rgba(0,0,0,.35);
+}
+[data-theme="light"]{
+  --bg:#F3F1EC; --surface:#FFFFFF; --surface-2:#F7F5F0; --border:#E2DEd4;
+  --text:#1B2129; --text-dim:#6B7280; --text-faint:#9CA3AF;
+  --accent:#0E9488; --accent-dim:#0B7A70; --accent-glow:rgba(14,148,136,.12);
+  --amber:#B9762A; --danger:#C43F49; --success:#2F9E5B;
+  --hover-tint: rgba(0,0,0,.03);
+  --shadow: 0 10px 30px rgba(30,25,15,.08);
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+body{
+  background:var(--bg); color:var(--text); font-family:'Inter',sans-serif;
+  min-height:100vh; transition:background .3s ease,color .3s ease;
+  overflow-x:hidden;
+}
+h1,h2,h3,.display{font-family:'Space Grotesk',sans-serif;}
+.mono{font-family:'JetBrains Mono',monospace;}
+::selection{background:var(--accent-glow); color:var(--accent);}
+button{font-family:inherit; cursor:pointer; border:none; background:none; color:inherit;}
+input,select,textarea{font-family:inherit; color:var(--text); background:var(--surface-2); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; font-size:14px; outline:none; transition:border-color .15s ease, box-shadow .15s ease; width:100%;}
+input:focus,select:focus,textarea:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow);}
+::-webkit-scrollbar{width:8px; height:8px;}
+::-webkit-scrollbar-thumb{background:var(--border); border-radius:8px;}
+
+/* ============ LOCK SCREEN ============ */
+#lockScreen{
+  position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+  background:radial-gradient(1200px 700px at 50% -10%, var(--accent-glow), transparent 60%), var(--bg);
+  z-index:200; padding:24px;
+}
+.lock-card{
+  width:100%; max-width:400px; background:var(--surface); border:1px solid var(--border);
+  border-radius:20px; padding:40px 32px; box-shadow:var(--shadow); text-align:center;
+  animation:riseIn .5s cubic-bezier(.2,.8,.2,1);
+}
+@keyframes riseIn{from{opacity:0; transform:translateY(14px)} to{opacity:1; transform:translateY(0)}}
+.seal{
+  width:76px; height:76px; margin:0 auto 22px; position:relative;
+  display:flex; align-items:center; justify-content:center;
+}
+.seal svg{width:100%; height:100%;}
+.seal .ring{ transform-origin:center; }
+.seal.unlocking .ring{ animation:tumbler 0.9s cubic-bezier(.5,0,.2,1) forwards; }
+@keyframes tumbler{
+  0%{ transform:rotate(0deg); }
+  60%{ transform:rotate(300deg); }
+  100%{ transform:rotate(340deg); }
+}
+.lock-card h1{font-size:22px; margin-bottom:6px; letter-spacing:-.01em;}
+.lock-card p{color:var(--text-dim); font-size:13.5px; margin-bottom:26px; line-height:1.5;}
+.lock-card input{margin-bottom:12px; text-align:center; letter-spacing:1px;}
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  padding:11px 18px; border-radius:var(--radius-sm); font-weight:600; font-size:14px;
+  transition:background .15s ease, border-color .15s ease, opacity .15s ease;
+}
+.btn-accent{background:var(--accent); color:#0B1410;}
+.btn-accent:hover{background:var(--accent-dim);}
+.btn-ghost{background:var(--surface-2); border:1px solid var(--border); color:var(--text);}
+.btn-ghost:hover{border-color:var(--accent); color:var(--accent);}
+.btn-danger{background:transparent; color:var(--danger); border:1px solid rgba(232,99,107,.35);}
+.btn-danger:hover{background:rgba(232,99,107,.08);}
+.btn-block{width:100%;}
+.btn:disabled{opacity:.5; cursor:not-allowed;}
+.lock-error{color:var(--danger); font-size:12.5px; min-height:18px; margin-bottom:10px;}
+.lock-foot{margin-top:18px; font-size:12px; color:var(--text-faint);}
+.lock-foot a{color:var(--accent); cursor:pointer; text-decoration:none;}
+
+.lock-divider{display:flex; align-items:center; gap:10px; margin:18px 0 14px; color:var(--text-faint); font-size:12px;}
+.lock-divider::before,.lock-divider::after{content:""; flex:1; height:1px; background:var(--border);}
+.btn-google{background:var(--surface-2); border:1px solid var(--border); color:var(--text); gap:10px;}
+.btn-google:hover{border-color:var(--accent); background:var(--hover-tint);}
+.btn-google svg{width:17px; height:17px; flex-shrink:0;}
+.gdrive-status{font-size:11.5px; color:var(--text-faint); margin-top:10px; min-height:14px; display:flex; align-items:center; justify-content:center; gap:6px;}
+.gdrive-status .dot{width:6px; height:6px; border-radius:50%; background:var(--text-faint); flex-shrink:0;}
+.gdrive-status.connected .dot{background:var(--success);}
+.gdrive-status.syncing .dot{background:var(--amber); animation:pulseDot 1s ease-in-out infinite;}
+.gdrive-status.error .dot{background:var(--danger);}
+@keyframes pulseDot{0%,100%{opacity:1} 50%{opacity:.3}}
+.side-action.gdrive-action{position:relative;}
+.side-action.gdrive-action .dot{width:6px; height:6px; border-radius:50%; background:var(--text-faint); margin-left:auto; flex-shrink:0;}
+.side-action.gdrive-action.connected .dot{background:var(--success);}
+.side-action.gdrive-action.syncing .dot{background:var(--amber); animation:pulseDot 1s ease-in-out infinite;}
+
+/* ============ APP SHELL ============ */
+#app{display:none; min-height:100vh;}
+#app.active{display:flex;}
+.sidebar{
+  width:250px; flex-shrink:0; background:var(--surface); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; padding:22px 14px; height:100vh; position:sticky; top:0;
+}
+.brand{display:flex; align-items:center; gap:10px; padding:0 8px 22px; border-bottom:1px solid var(--border); margin-bottom:16px;}
+.brand .seal{width:40px; height:40px; margin:0;}
+.brand span{font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:19.5px; letter-spacing:-.01em;}
+.nav-label{font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--text-faint); padding:0 10px; margin:6px 0 8px;}
+.folder-list{list-style:none; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:2px;}
+.folder-item{
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:9px 10px; border-radius:var(--radius-sm); cursor:pointer; font-size:14px;
+  color:var(--text-dim); transition:background .12s ease, color .12s ease;
+}
+.folder-item .fname{display:flex; align-items:center; gap:9px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.folder-item i.icon{width:20px; text-align:center; color:var(--text-faint); font-size:16px;}
+.folder-item img.icon{width:20px; height:20px; border-radius:4px; flex-shrink:0;}
+.folder-drag-icon{cursor:grab;}
+.folder-drag-icon:active{cursor:grabbing;}
+.folder-item.dragging{opacity:.4;}
+.folder-item.drag-over{background:var(--surface-2); box-shadow:0 0 0 2px var(--accent) inset;}
+.folder-item:hover{background:var(--surface-2); color:var(--text);}
+.folder-item.active{background:var(--accent-glow); color:var(--accent); font-weight:600;}
+.folder-item.active i.icon{color:var(--accent);}
+.count-badge{font-size:11px; background:var(--surface-2); color:var(--text-faint); padding:1px 7px; border-radius:20px; font-family:'JetBrains Mono',monospace;}
+.folder-item.active .count-badge{background:rgba(79,209,197,.15); color:var(--accent);}
+.sidebar-foot{border-top:1px solid var(--border); padding-top:12px; margin-top:12px; display:flex; flex-direction:column; gap:4px;}
+.side-action{display:flex; align-items:center; gap:9px; padding:9px 10px; border-radius:var(--radius-sm); font-size:13.5px; color:var(--text-dim); text-align:left; width:100%;}
+.side-action:hover{background:var(--surface-2); color:var(--text);}
+.side-action i{width:15px; text-align:center; font-size:13px;}
+
+.main{flex:1; min-width:0; padding:26px 34px 60px; max-width:1100px;}
+.topbar{display:flex; align-items:center; gap:14px; margin-bottom:26px; flex-wrap:wrap;}
+.search-wrap{position:relative; flex:1; min-width:220px;}
+.search-wrap i{position:absolute; left:13px; top:50%; transform:translateY(-50%); color:var(--text-faint); font-size:13px;}
+.search-wrap input{padding-left:36px;}
+.top-actions{display:flex; align-items:center; gap:8px;}
+.icon-btn{
+  width:38px; height:38px; display:flex; align-items:center; justify-content:center;
+  border-radius:10px; background:var(--surface); border:1px solid var(--border); color:var(--text-dim);
+  font-size:14px; transition:all .15s ease;
+}
+.icon-btn:hover{color:var(--accent); border-color:var(--accent); background:var(--accent-glow);}
+
+.page-head{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:18px; flex-wrap:wrap; gap:10px;}
+.page-head h1{font-size:23px; letter-spacing:-.01em;}
+.page-head .sub{font-size:13px; color:var(--text-faint); margin-top:3px;}
+
+.grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(300px,1fr)); gap:14px;}
+.card{
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:18px; position:relative;
+}
+.card-top{display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:14px;}
+.card-app{display:flex; align-items:center; gap:10px; min-width:0;}
+.app-icon{
+  width:42px; height:42px; display:flex; align-items:center;
+  justify-content:center; color:var(--accent); font-size:22px; flex-shrink:0;
+}
+.app-icon img{width:36px; height:36px; object-fit:contain;}
+.card-titles{min-width:0;}
+.card-titles .svc{font-weight:600; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.card-titles .label{font-size:12px; color:var(--text-faint); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.card-menu{position:relative;}
+.card-menu-btn{color:var(--text-faint); font-size:14px; padding:4px 8px; border-radius:6px;}
+.card-menu-btn:hover{background:var(--surface-2); color:var(--text);}
+.card-dropdown{
+  position:absolute; right:0; top:30px; background:var(--surface); border:1px solid var(--border);
+  border-radius:10px; box-shadow:var(--shadow); min-width:130px; z-index:20; overflow:hidden; display:none;
+}
+.card-dropdown.open{display:block;}
+.card-dropdown button{display:flex; align-items:center; gap:8px; width:100%; text-align:left; padding:9px 12px; font-size:13px; color:var(--text-dim);}
+.card-dropdown button:hover{background:var(--surface-2); color:var(--text);}
+.card-dropdown button.del:hover{color:var(--danger);}
+
+.field-row{display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px dashed var(--border);}
+.field-row:first-of-type{border-top:none;}
+.field-meta{font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-faint); margin-bottom:2px;}
+.field-val{font-family:'JetBrains Mono',monospace; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:170px;}
+.field-actions{display:flex; align-items:center; gap:4px; flex-shrink:0;}
+.mini-btn{width:28px; height:28px; display:flex; align-items:center; justify-content:center; border-radius:7px; color:var(--text-faint); font-size:12.5px;}
+.mini-btn:hover{background:var(--surface-2); color:var(--accent);}
+.mini-btn.copied{color:var(--success);}
+
+.empty-state{
+  text-align:center; padding:70px 20px; color:var(--text-faint);
+}
+.empty-state i{font-size:34px; margin-bottom:14px; color:var(--border);}
+.empty-state h3{color:var(--text-dim); font-size:16px; margin-bottom:6px; font-weight:600;}
+.empty-state p{font-size:13px; max-width:320px; margin:0 auto;}
+
+/* ============ PIN / FAVORITE ============ */
+.card.is-pinned{border-color:var(--amber);}
+.pin-flag{position:absolute; top:14px; right:44px; color:var(--amber); font-size:12px;}
+.card-dropdown button.fav-add:hover{color:var(--amber);}
+.card-dropdown button.fav-remove:hover{color:var(--danger);}
+
+/* ============ GROUP CARDS (All accounts overview) ============ */
+.group-grid{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px;}
+@media (max-width:640px){ .group-grid{grid-template-columns:1fr;} }
+.group-card{
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:18px; display:flex; align-items:center; gap:14px; cursor:pointer;
+  transition:border-color .15s ease, transform .15s ease;
+}
+.group-card:hover{background-image:linear-gradient(var(--hover-tint), var(--hover-tint));}
+.group-card .app-icon{width:46px; height:46px; background:var(--surface-2); border-radius:12px; font-size:22px;}
+.group-card .app-icon img{width:38px; height:38px;}
+.group-card .grp-info{min-width:0; flex:1;}
+.group-card .grp-info .svc{font-weight:600; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.group-card .grp-info .grp-sub{font-size:12px; color:var(--text-faint); margin-top:2px;}
+.group-card .grp-info .grp-sub i.fa-star{color:var(--amber); margin-right:3px;}
+.group-card .grp-chevron{color:var(--text-faint); font-size:14px; flex-shrink:0;}
+.group-card[draggable="true"]{cursor:grab;}
+.group-card.dragging{opacity:.4;}
+.group-card.drag-over{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow);}
+
+/* ============ DRAG VIA CARD HEADER ============ */
+.card{transition:opacity .15s ease, box-shadow .15s ease, background .15s ease;}
+.card:hover{background-image:linear-gradient(var(--hover-tint), var(--hover-tint));}
+.card.dragging{opacity:.4;}
+.card.drag-over{box-shadow:0 0 0 2px var(--accent) inset;}
+.app-icon[draggable="true"]{cursor:grab;}
+.app-icon[draggable="true"]:active{cursor:grabbing;}
+
+/* ============ SELECT / BULK ACTIONS ============ */
+.select-chk{width:20px; height:20px; accent-color:var(--accent); flex-shrink:0; cursor:pointer; border-radius:5px; border:1px solid var(--border); background:var(--surface-2);}
+.card.selectable .card-top{align-items:center;}
+.card.selected{border-color:var(--accent); background:var(--accent-glow);}
+#bulkBar{
+  position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(120%); z-index:250;
+  background:var(--surface); border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow);
+  padding:10px 12px; display:flex; align-items:center; gap:10px; transition:transform .25s ease;
+}
+#bulkBar.open{transform:translateX(-50%) translateY(0);}
+#bulkBar .bulk-count{font-size:13px; color:var(--text-dim); padding:0 6px; font-weight:600;}
+#bulkBar .btn{padding:9px 14px; font-size:13px;}
+
+/* ============ TRASH VIEW ============ */
+.card.trash-card{opacity:.9;}
+.card.trash-card .field-val{color:var(--text-faint);}
+.trash-meta{font-size:11.5px; color:var(--text-faint); margin-bottom:10px;}
+.trash-actions{display:flex; gap:8px; margin-top:12px;}
+.trash-actions .btn{flex:1; padding:8px 10px; font-size:12.5px;}
+
+/* ============ ACTIVITY LOG ============ */
+.activity-list{max-height:50vh; overflow-y:auto; display:flex; flex-direction:column; gap:2px;}
+.activity-row{display:flex; align-items:flex-start; gap:11px; padding:10px 4px; border-bottom:1px dashed var(--border);}
+.activity-row:last-child{border-bottom:none;}
+.activity-row i{width:28px; height:28px; border-radius:8px; background:var(--surface-2); color:var(--accent); display:flex; align-items:center; justify-content:center; font-size:12px; flex-shrink:0;}
+.activity-row .act-msg{font-size:13px; color:var(--text);}
+.activity-row .act-time{font-size:11px; color:var(--text-faint); margin-top:2px;}
+.activity-empty{text-align:center; padding:40px 10px; color:var(--text-faint); font-size:13px;}
+
+/* ============ KEYBOARD SHORTCUTS MODAL ============ */
+.kbd-row{display:flex; align-items:center; justify-content:space-between; padding:9px 2px; border-bottom:1px dashed var(--border); font-size:13px; color:var(--text-dim);}
+.kbd-row:last-child{border-bottom:none;}
+kbd{background:var(--surface-2); border:1px solid var(--border); border-radius:6px; padding:2px 7px; font-family:'JetBrains Mono',monospace; font-size:11.5px; color:var(--text);}
+
+/* ============ MODAL ============ */
+.modal-overlay{
+  position:fixed; inset:0; background:rgba(4,6,10,.6); backdrop-filter:blur(3px);
+  display:none; align-items:flex-start; justify-content:center; z-index:150; padding:5vh 20px; overflow-y:auto;
+}
+.modal-overlay.open{display:flex;}
+.modal{
+  width:100%; max-width:460px; background:var(--surface); border:1px solid var(--border);
+  border-radius:18px; padding:26px 26px 22px; box-shadow:var(--shadow); animation:riseIn .3s ease;
+}
+.modal-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;}
+.modal-head h2{font-size:18px;}
+.modal-head button{color:var(--text-faint); font-size:18px; width:30px; height:30px; border-radius:8px;}
+.modal-head button:hover{background:var(--surface-2); color:var(--text);}
+.form-group{margin-bottom:13px;}
+.form-group label{display:block; font-size:12px; color:var(--text-dim); margin-bottom:6px; font-weight:500;}
+.pass-input-wrap{position:relative;}
+.pass-input-wrap input{padding-right:40px; font-family:'JetBrains Mono',monospace;}
+.pass-input-wrap .eye{position:absolute; right:6px; top:50%; transform:translateY(-50%);}
+.gen-row{display:flex; align-items:center; gap:8px; margin-top:8px;}
+.strength-wrap{display:flex; align-items:center; gap:10px; margin-top:10px;}
+.strength-ring{width:32px; height:32px; flex-shrink:0;}
+.strength-text{font-size:12px; font-weight:600;}
+.strength-sub{font-size:11px; color:var(--text-faint);}
+.chk-row{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text-dim); cursor:pointer;}
+.modal-actions{display:flex; gap:10px; margin-top:20px;}
+.modal-actions .btn{flex:1;}
+
+/* toast */
+#toastWrap{position:fixed; bottom:22px; left:50%; transform:translateX(-50%); z-index:300; display:flex; flex-direction:column; gap:8px; align-items:center;}
+.toast{
+  background:var(--surface); border:1px solid var(--border); color:var(--text);
+  padding:10px 16px; border-radius:10px; font-size:13px; display:flex; align-items:center; gap:8px;
+  box-shadow:var(--shadow); animation:toastIn .25s ease;
+}
+.toast i{color:var(--success);}
+.toast.warn i{color:var(--amber);}
+@keyframes toastIn{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:translateY(0)}}
+
+@media (max-width:820px){
+  #app.active{flex-direction:column;}
+  .sidebar{width:100%; height:auto; position:relative; flex-direction:row; overflow-x:auto; padding:14px; align-items:center; gap:8px;}
+  .brand{border:none; padding:0; margin:0;}
+  .nav-label{display:none;}
+  .folder-list{flex-direction:row; overflow-x:auto; flex:none;}
+  .folder-item{flex-shrink:0;}
+  .sidebar-foot{display:none;}
+  .main{padding:18px;}
+}
+</style>
+</head>
+<body data-theme="dark">
+
+<!-- LOCK SCREEN -->
+<div id="lockScreen">
+  <div class="lock-card">
+    <div class="seal" id="sealIcon">
+      <svg viewBox="0 0 76 76" fill="none">
+        <circle cx="38" cy="38" r="34" stroke="var(--border)" stroke-width="2"/>
+        <circle class="ring" cx="38" cy="38" r="34" stroke="var(--accent)" stroke-width="2" stroke-dasharray="8 6" stroke-linecap="round"/>
+        <rect x="26" y="34" width="24" height="18" rx="4" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="2"/>
+        <path d="M30 34v-6a8 8 0 0116 0v6" stroke="var(--accent)" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <circle cx="38" cy="42" r="2.4" fill="var(--accent)"/>
+      </svg>
+    </div>
+    <h1 id="lockTitle">Unlock your vault</h1>
+    <p id="lockSub">Enter your master password to decrypt your accounts. It's never stored anywhere.</p>
+    <input type="password" id="masterInput" placeholder="Master password" autocomplete="off">
+    <input type="password" id="masterInputConfirm" placeholder="Confirm master password" autocomplete="off" style="display:none;">
+    <div class="lock-error" id="lockError"></div>
+    <button class="btn btn-accent btn-block" id="unlockBtn">Unlock vault</button>
+    <div class="lock-foot" id="lockFoot"></div>
+    <div class="lock-divider">or</div>
+    <button class="btn btn-google btn-block" id="btnGoogleConnect">
+      <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.6 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.5 6.1 29.5 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.9 18.9 13 24 13c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.5 6.1 29.5 4 24 4c-7.5 0-14 4.1-17.7 10.7z"/><path fill="#4CAF50" d="M24 44c5.4 0 10.3-1.9 14-5.2l-6.5-5.5C29.4 35 26.9 36 24 36c-5.3 0-9.6-3.4-11.3-8.1l-6.6 5.1C9.9 39.8 16.4 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.3 5.7l6.5 5.5C40.9 36.6 44 30.9 44 24c0-1.2-.1-2.4-.4-3.5z"/></svg>
+      <span id="btnGoogleConnectLabel">Sign in with Google</span>
+    </button>
+    <div class="gdrive-status" id="gdriveStatusLock"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="seal"><svg viewBox="0 0 76 76" fill="none"><circle cx="38" cy="38" r="34" stroke="var(--border)" stroke-width="3"/><rect x="26" y="34" width="24" height="18" rx="4" fill="var(--surface-2)" stroke="var(--accent)" stroke-width="3"/><path d="M30 34v-6a8 8 0 0116 0v6" stroke="var(--accent)" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>
+      <span>Vault</span>
+    </div>
+    <ul class="folder-list" id="folderList"></ul>
+    <div class="sidebar-foot">
+      <button class="side-action gdrive-action" id="btnGdriveSidebar"><i class="fa-brands fa-google"></i> <span id="gdriveSidebarLabel">Connect Google Drive</span><span class="dot"></span></button>
+      <button class="side-action" id="btnActivityLog"><i class="fa-solid fa-clock-rotate-left"></i> Activity log</button>
+      <button class="side-action" id="btnExport"><i class="fa-solid fa-download"></i> Export backup</button>
+      <button class="side-action" id="btnImport"><i class="fa-solid fa-upload"></i> Import backup</button>
+      <button class="side-action" id="btnChangePw"><i class="fa-solid fa-key"></i> Change master password</button>
+      <input type="file" id="importFile" accept=".json" style="display:none;">
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div class="search-wrap">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" id="searchInput" placeholder="Search services, emails, or mobile numbers...">
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="shortcutsBtn" title="Keyboard shortcuts"><i class="fa-solid fa-keyboard"></i></button>
+        <button class="icon-btn" id="themeToggle" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+        <button class="icon-btn" id="lockNowBtn" title="Lock vault"><i class="fa-solid fa-lock"></i></button>
+        <button class="btn btn-accent" id="addAccountBtn"><i class="fa-solid fa-plus"></i> Add account</button>
+      </div>
+    </div>
+
+    <div class="page-head">
+      <div>
+        <h1 id="pageTitle">All accounts</h1>
+        <div class="sub" id="pageSub">0 accounts stored</div>
+      </div>
+    </div>
+
+    <div class="grid" id="cardGrid"></div>
+    <div class="empty-state" id="emptyState" style="display:none;">
+      <i class="fa-solid fa-vault"></i>
+      <h3>No accounts here yet</h3>
+      <p>Add your first login for this app to start filling your vault.</p>
+    </div>
+  </main>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay" id="entryModalOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modalTitle">Add account</h2>
+      <button id="closeModal"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form id="entryForm">
+      <div class="form-group">
+        <label>Application / Service</label>
+        <input type="text" id="f_service" placeholder="e.g. Netflix, Gmail, Instagram" required list="serviceSuggestions">
+        <datalist id="serviceSuggestions"></datalist>
+      </div>
+      <div class="form-group">
+        <label>Email / Mobile Number</label>
+        <input type="text" id="f_contact" placeholder="username@example.com or +92 3xx xxxxxxx" required>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <div class="pass-input-wrap">
+          <input type="password" id="f_password" placeholder="Enter your password" required>
+          <button type="button" class="eye" id="togglePassVis"><i class="fa-solid fa-eye"></i></button>
+        </div>
+        <div class="strength-wrap">
+          <svg class="strength-ring" viewBox="0 0 36 36">
+            <circle cx="18" cy="18" r="15" fill="none" stroke="var(--border)" stroke-width="3.5"/>
+            <circle id="strengthCircle" cx="18" cy="18" r="15" fill="none" stroke="var(--danger)" stroke-width="3.5" stroke-dasharray="94.2" stroke-dashoffset="94.2" stroke-linecap="round" transform="rotate(-90 18 18)"/>
+          </svg>
+          <div>
+            <div class="strength-text" id="strengthText">Enter a password</div>
+            <div class="strength-sub" id="strengthSub">Strength will appear here</div>
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Website URL <span style="color:var(--text-faint); font-weight:400;">(optional — icon is set automatically)</span></label>
+        <input type="text" id="f_url" placeholder="https://example.com">
+      </div>
+      <div class="form-group">
+        <label>Notes <span style="color:var(--text-faint); font-weight:400;">(optional)</span></label>
+        <textarea id="f_notes" rows="2" placeholder="Recovery info, security questions, etc."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="cancelModal">Cancel</button>
+        <button type="submit" class="btn btn-accent">Save account</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Change master password modal -->
+<div class="modal-overlay" id="changePwOverlay">
+  <div class="modal" style="max-width:400px;">
+    <div class="modal-head"><h2>Change master password</h2><button id="closeChangePw"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="form-group"><label>Current master password</label><input type="password" id="cp_current"></div>
+    <div class="form-group"><label>New master password</label><input type="password" id="cp_new"></div>
+    <div class="form-group"><label>Confirm new master password</label><input type="password" id="cp_confirm"></div>
+    <div class="lock-error" id="cpError"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="cancelChangePw">Cancel</button>
+      <button class="btn btn-accent" id="submitChangePw">Update password</button>
+    </div>
+  </div>
+</div>
+
+<!-- Activity Log modal -->
+<div class="modal-overlay" id="activityOverlay">
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-head">
+      <h2>Activity log</h2>
+      <button id="closeActivity"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="activity-list" id="activityList"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-block" id="clearActivity">Clear log</button>
+    </div>
+  </div>
+</div>
+
+<!-- Keyboard shortcuts modal -->
+<div class="modal-overlay" id="shortcutsOverlay">
+  <div class="modal" style="max-width:380px;">
+    <div class="modal-head">
+      <h2>Keyboard shortcuts</h2>
+      <button id="closeShortcuts"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="kbd-row"><span>Focus search</span><kbd>Ctrl</kbd> + <kbd>F</kbd></div>
+    <div class="kbd-row"><span>Add new account</span><kbd>Ctrl</kbd> + <kbd>N</kbd></div>
+    <div class="kbd-row"><span>Toggle select mode</span><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd></div>
+    <div class="kbd-row"><span>Lock vault</span><kbd>Ctrl</kbd> + <kbd>L</kbd></div>
+    <div class="kbd-row"><span>Close dialog / exit select</span><kbd>Esc</kbd></div>
+  </div>
+</div>
+
+<!-- Bulk action bar -->
+<div id="bulkBar">
+  <span class="bulk-count" id="bulkCount">0 selected</span>
+  <button class="btn btn-ghost" id="bulkFavorite"><i class="fa-solid fa-star"></i> Favorite</button>
+  <button class="btn btn-danger" id="bulkTrash"><i class="fa-solid fa-trash"></i> Move to trash</button>
+  <button class="btn btn-accent" id="bulkRestore" style="display:none;"><i class="fa-solid fa-rotate-left"></i> Restore</button>
+  <button class="btn btn-danger" id="bulkPurge" style="display:none;"><i class="fa-solid fa-trash-can"></i> Delete forever</button>
+  <button class="btn btn-ghost" id="bulkCancel">Cancel</button>
+</div>
+
+<div id="toastWrap"></div>
+
+<script>
+(() => {
+"use strict";
+
+/* ============================================================
+   STORAGE KEYS & STATE
+============================================================ */
+const META_KEY = "vaultx_meta";      // { salt, iv, hasVault:true }
+const DATA_KEY = "vaultx_data";      // ciphertext (base64)
+const THEME_KEY = "vaultx_theme";
+
+let vault = { services: [], trash: [], activityLog: [] }; // decrypted in-memory model
+let sessionKey = null;               // CryptoKey, memory-only
+let activeFolder = "__all__";        // '__all__' | '__favorites__' | '__trash__' | service id
+let searchTerm = "";
+let editingEntry = null;             // {serviceId, accountId} or null
+let clipboardClearTimer = null;
+let selectMode = false;
+let selectedIds = new Set();         // "svcId::accId" for normal accounts, "trash::trashId" for trash
+let dragSrcId = null;                // for account-card reordering
+let dragSrcServiceId = null;         // for group-card reordering
+let dragSrcFolderId = null;          // for sidebar folder icon reordering
+
+/* ============================================================
+   CRYPTO HELPERS (Web Crypto API — AES-GCM 256 + PBKDF2)
+============================================================ */
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function b64(buf){ return btoa(String.fromCharCode(...new Uint8Array(buf))); }
+function unb64(str){ return Uint8Array.from(atob(str), c => c.charCodeAt(0)); }
+
+async function deriveKey(password, saltB64){
+  const salt = unb64(saltB64);
+  const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name:"PBKDF2", salt, iterations:150000, hash:"SHA-256" },
+    keyMaterial, { name:"AES-GCM", length:256 }, false, ["encrypt","decrypt"]
+  );
+}
+
+async function encryptVault(obj, key, ivB64){
+  const iv = unb64(ivB64);
+  const data = enc.encode(JSON.stringify(obj));
+  const ct = await crypto.subtle.encrypt({ name:"AES-GCM", iv }, key, data);
+  return b64(ct);
+}
+
+async function decryptVault(ctB64, key, ivB64){
+  const iv = unb64(ivB64);
+  const ct = unb64(ctB64);
+  const pt = await crypto.subtle.decrypt({ name:"AES-GCM", iv }, key, ct);
+  return JSON.parse(dec.decode(pt));
+}
+
+function newSalt(){ return b64(crypto.getRandomValues(new Uint8Array(16))); }
+function newIv(){ return b64(crypto.getRandomValues(new Uint8Array(12))); }
+
+function getMeta(){ try{ return JSON.parse(localStorage.getItem(META_KEY)); }catch(e){ return null; } }
+function setMeta(m){ localStorage.setItem(META_KEY, JSON.stringify(m)); }
+function getCipher(){ return localStorage.getItem(DATA_KEY); }
+function setCipher(c){ localStorage.setItem(DATA_KEY, c); }
+
+async function persist(){
+  const meta = getMeta();
+  const ct = await encryptVault(vault, sessionKey, meta.iv);
+  setCipher(ct);
+  queueDriveSync();
+}
+
+/* ============================================================
+   GOOGLE DRIVE SYNC (encrypted cipher only — master password
+   never leaves the device, only the already-encrypted blob is
+   uploaded to the user's private appDataFolder)
+============================================================ */
+const GOOGLE_CLIENT_ID = "876164871337-387gle8c8g8mdu8pemi4gs6j5cnkf3bi.apps.googleusercontent.com";
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+const GDRIVE_CONNECTED_KEY = "vaultx_gdrive_connected";
+const GDRIVE_FILENAME = "vaultx-backup.json";
+
+let gTokenClient = null;
+let gAccessToken = null;
+let gTokenExpiry = 0;
+let gDriveFileId = null;
+let gSyncDebounce = null;
+
+function isGdriveConnected(){ return localStorage.getItem(GDRIVE_CONNECTED_KEY) === "1"; }
+function setGdriveConnected(v){ v ? localStorage.setItem(GDRIVE_CONNECTED_KEY,"1") : localStorage.removeItem(GDRIVE_CONNECTED_KEY); }
+
+function initGoogleAuth(){
+  if(typeof google === "undefined" || !google.accounts) { setTimeout(initGoogleAuth, 300); return; }
+  gTokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: DRIVE_SCOPE,
+    callback: () => {} // overridden per-call below
+  });
+  updateGdriveUI(isGdriveConnected() ? "connected" : "idle");
+  if(isGdriveConnected()) requestDriveToken(true).catch(() => updateGdriveUI("error"));
+}
+
+function requestDriveToken(silent){
+  return new Promise((resolve, reject) => {
+    if(!gTokenClient){ reject(new Error("Google auth not ready")); return; }
+    if(gAccessToken && Date.now() < gTokenExpiry - 30000){ resolve(gAccessToken); return; }
+    gTokenClient.callback = (resp) => {
+      if(resp.error){ reject(new Error(resp.error)); return; }
+      gAccessToken = resp.access_token;
+      gTokenExpiry = Date.now() + (resp.expires_in*1000);
+      resolve(gAccessToken);
+    };
+    gTokenClient.requestAccessToken({ prompt: silent ? "" : "consent" });
+  });
+}
+
+async function driveFindFile(token){
+  const url = "https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=" +
+    encodeURIComponent(`name='${GDRIVE_FILENAME}'`) + "&fields=files(id,modifiedTime)";
+  const res = await fetch(url, { headers:{ Authorization:`Bearer ${token}` } });
+  if(!res.ok) throw new Error("Drive list failed");
+  const data = await res.json();
+  return (data.files && data.files[0]) ? data.files[0] : null;
+}
+
+async function driveDownload(token, fileId){
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+    headers:{ Authorization:`Bearer ${token}` }
+  });
+  if(!res.ok) throw new Error("Drive download failed");
+  return res.json();
+}
+
+async function driveUpload(token, fileId, payload){
+  const body = JSON.stringify(payload);
+  if(fileId){
+    const res = await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`, {
+      method:"PATCH",
+      headers:{ Authorization:`Bearer ${token}`, "Content-Type":"application/json" },
+      body
+    });
+    if(!res.ok) throw new Error("Drive update failed");
+    return fileId;
+  } else {
+    const boundary = "vaultx_boundary";
+    const metadata = { name: GDRIVE_FILENAME, parents:["appDataFolder"] };
+    const multipartBody =
+      `--${boundary}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+      `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
+    const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart", {
+      method:"POST",
+      headers:{ Authorization:`Bearer ${token}`, "Content-Type":`multipart/related; boundary=${boundary}` },
+      body: multipartBody
+    });
+    if(!res.ok) throw new Error("Drive create failed");
+    const data = await res.json();
+    return data.id;
+  }
+}
+
+function queueDriveSync(){
+  if(!isGdriveConnected()) return;
+  clearTimeout(gSyncDebounce);
+  gSyncDebounce = setTimeout(() => { syncToDrive().catch(() => updateGdriveUI("error")); }, 800);
+}
+
+async function syncToDrive(){
+  updateGdriveUI("syncing");
+  const token = await requestDriveToken(true);
+  if(!gDriveFileId){
+    const existing = await driveFindFile(token);
+    if(existing) gDriveFileId = existing.id;
+  }
+  const meta = getMeta(), cipher = getCipher();
+  if(!meta || !cipher) { updateGdriveUI("connected"); return; }
+  const payload = { meta, cipher, syncedAt: new Date().toISOString(), app:"VaultX" };
+  gDriveFileId = await driveUpload(token, gDriveFileId, payload);
+  localStorage.setItem("vaultx_gdrive_last_sync", Date.now().toString());
+  updateGdriveUI("connected");
+}
+
+async function connectGoogleDrive(fromSidebar){
+  try{
+    updateGdriveUI("syncing");
+    const token = await requestDriveToken(false);
+    setGdriveConnected(true);
+    const existing = await driveFindFile(token);
+    if(existing){
+      gDriveFileId = existing.id;
+      const localExists = hasExistingVault();
+      if(!localExists){
+        const cloud = await driveDownload(token, existing.id);
+        if(cloud && cloud.meta && cloud.cipher){
+          setMeta(cloud.meta); setCipher(cloud.cipher);
+          showToastSafe("Cloud backup restored — enter your master password to unlock");
+          if(!fromSidebar) initLockScreen();
+        }
+      } else {
+        const cloud = await driveDownload(token, existing.id);
+        const cloudTime = cloud && cloud.syncedAt ? new Date(cloud.syncedAt).getTime() : 0;
+        const useCloud = confirm(
+          "Google Drive par pehle se ek backup mojood hai (" + (cloud.syncedAt ? new Date(cloud.syncedAt).toLocaleString() : "unknown date") + ").\n\n" +
+          "OK = Cloud backup use karein (is device ka current vault replace ho jayega)\n" +
+          "Cancel = Is device ka vault rakhein (cloud par overwrite ho jayega)"
+        );
+        if(useCloud && cloud && cloud.meta && cloud.cipher){
+          setMeta(cloud.meta); setCipher(cloud.cipher);
+          showToastSafe("Cloud backup se restore ho gaya — dobara unlock karein");
+          sessionKey = null;
+          if(!fromSidebar){ lockVault(); }
+        } else {
+          await syncToDrive();
+        }
+      }
+    } else {
+      await syncToDrive();
+    }
+    updateGdriveUI("connected");
+  }catch(err){
+    console.error(err);
+    updateGdriveUI("error");
+    showToastSafe("Google Drive connect nahi ho saka", "warn");
+  }
+}
+
+function disconnectGoogleDrive(){
+  if(!confirm("Google Drive se disconnect karein? Aapka vault is device par mehfooz rahega, sirf cloud sync band ho jayegi.")) return;
+  setGdriveConnected(false);
+  gAccessToken = null; gTokenExpiry = 0; gDriveFileId = null;
+  updateGdriveUI("idle");
+  showToastSafe("Google Drive disconnected");
+}
+
+function showToastSafe(msg, type){ try{ showToast(msg, type); }catch(e){ /* lock screen: no toast system needed */ } }
+
+function updateGdriveUI(state){
+  const lockStatus = document.getElementById("gdriveStatusLock");
+  const sidebarBtn = document.getElementById("btnGdriveSidebar");
+  const sidebarLabel = document.getElementById("gdriveSidebarLabel");
+  const lockBtnLabel = document.getElementById("btnGoogleConnectLabel");
+  const lockBtn = document.getElementById("btnGoogleConnect");
+  const lastSync = localStorage.getItem("vaultx_gdrive_last_sync");
+
+  const texts = {
+    idle: "Not connected",
+    connected: lastSync ? `Synced • ${timeAgo(parseInt(lastSync,10))}` : "Connected",
+    syncing: "Syncing…",
+    error: "Sync error — tap to retry"
+  };
+  if(lockStatus){
+    lockStatus.className = "gdrive-status " + state;
+    lockStatus.innerHTML = state === "idle" ? "" : `<span class="dot"></span>${texts[state]}`;
+  }
+  if(lockBtn && lockBtnLabel){
+    if(state === "connected"){ lockBtn.style.display = "none"; }
+    else { lockBtn.style.display = "inline-flex"; lockBtnLabel.textContent = state === "syncing" ? "Connecting…" : "Sign in with Google"; }
+  }
+  if(sidebarBtn && sidebarLabel){
+    sidebarBtn.className = "side-action gdrive-action " + (state === "idle" ? "" : state);
+    sidebarLabel.textContent = state === "idle" ? "Connect Google Drive" : texts[state];
+  }
+}
+
+document.getElementById("btnGoogleConnect")?.addEventListener("click", () => connectGoogleDrive(false));
+document.getElementById("btnGdriveSidebar")?.addEventListener("click", () => {
+  if(isGdriveConnected()) disconnectGoogleDrive();
+  else connectGoogleDrive(true);
+});
+window.addEventListener("load", initGoogleAuth);
+
+/* ============================================================
+   DATA MIGRATION (older vaults may lack newer fields)
+============================================================ */
+function ensureVaultShape(v){
+  v.trash = v.trash || [];
+  v.activityLog = v.activityLog || [];
+  v.services = v.services || [];
+  v.services.forEach(svc => {
+    svc.accounts = svc.accounts || [];
+    svc.accounts.forEach(acc => { if(acc.pinned === undefined) acc.pinned = false; });
+  });
+  return v;
+}
+
+const ACTIVITY_ICONS = {
+  unlock:"fa-lock-open", lock:"fa-lock", add:"fa-plus", edit:"fa-pen", trash:"fa-trash",
+  restore:"fa-rotate-left", purge:"fa-trash-can", pin:"fa-star", unpin:"fa-star",
+  export:"fa-download", import:"fa-upload", pwchange:"fa-key", reorder:"fa-arrows-up-down-left-right",
+  bulk:"fa-layer-group"
+};
+
+function logActivity(type, message){
+  vault.activityLog = vault.activityLog || [];
+  vault.activityLog.unshift({ id: uid(), type, message, ts: Date.now() });
+  if(vault.activityLog.length > 200) vault.activityLog.length = 200;
+}
+
+function timeAgo(ts){
+  const s = Math.floor((Date.now()-ts)/1000);
+  if(s < 60) return "just now";
+  if(s < 3600) return Math.floor(s/60)+"m ago";
+  if(s < 86400) return Math.floor(s/3600)+"h ago";
+  if(s < 2592000) return Math.floor(s/86400)+"d ago";
+  return new Date(ts).toLocaleDateString();
+}
+
+/* ============================================================
+   INIT / LOCK SCREEN LOGIC
+============================================================ */
+const $ = sel => document.querySelector(sel);
+const $$ = sel => document.querySelectorAll(sel);
+
+function hasExistingVault(){ const m = getMeta(); return !!(m && m.hasVault && getCipher()); }
+
+function initLockScreen(){
+  const exists = hasExistingVault();
+  $("#lockTitle").textContent = exists ? "Unlock your vault" : "Create your vault";
+  $("#lockSub").textContent = exists
+    ? "Enter your master password to decrypt your accounts. It's never stored anywhere."
+    : "Choose a strong master password. This encrypts everything — if you lose it, your data can't be recovered.";
+  $("#masterInputConfirm").style.display = exists ? "none" : "block";
+  $("#unlockBtn").textContent = exists ? "Unlock vault" : "Create vault";
+  $("#lockFoot").innerHTML = exists ? `<a id="resetVaultLink">Forgot password? Reset vault</a>` : "";
+  $("#masterInput").value = ""; $("#masterInputConfirm").value = ""; $("#lockError").textContent = "";
+  const resetLink = $("#resetVaultLink");
+  if(resetLink){
+    resetLink.onclick = () => {
+      if(confirm("This will permanently erase all stored accounts on this device. This cannot be undone. Continue?")){
+        localStorage.removeItem(META_KEY); localStorage.removeItem(DATA_KEY);
+        initLockScreen();
+      }
+    };
+  }
+}
+
+async function handleUnlock(){
+  const pw = $("#masterInput").value;
+  const errEl = $("#lockError");
+  errEl.textContent = "";
+  if(!pw){ errEl.textContent = "Please enter a password."; return; }
+
+  const exists = hasExistingVault();
+  if(!exists){
+    const confirmPw = $("#masterInputConfirm").value;
+    if(pw.length < 6){ errEl.textContent = "Use at least 6 characters."; return; }
+    if(pw !== confirmPw){ errEl.textContent = "Passwords do not match."; return; }
+    const salt = newSalt(), iv = newIv();
+    sessionKey = await deriveKey(pw, salt);
+    vault = { services: [], trash: [], activityLog: [] };
+    logActivity("unlock", "Vault created");
+    setMeta({ salt, iv, hasVault:true });
+    await persist();
+    enterApp();
+  } else {
+    const meta = getMeta();
+    try{
+      const key = await deriveKey(pw, meta.salt);
+      const decrypted = await decryptVault(getCipher(), key, meta.iv);
+      sessionKey = key;
+      vault = ensureVaultShape(decrypted);
+      logActivity("unlock", "Vault unlocked");
+      await persist();
+      enterApp();
+    }catch(e){
+      errEl.textContent = "Incorrect master password.";
+    }
+  }
+}
+
+function playUnlockAnim(cb){
+  const seal = $("#sealIcon");
+  seal.classList.add("unlocking");
+  setTimeout(cb, 420);
+}
+
+function enterApp(){
+  playUnlockAnim(() => {
+    $("#lockScreen").style.display = "none";
+    $("#app").classList.add("active");
+    activeFolder = "__all__";
+    exitSelectMode();
+    renderAll();
+  });
+}
+
+function lockVault(){
+  if(sessionKey){ logActivity("lock", "Vault locked"); persist(); }
+  sessionKey = null;
+  vault = { services: [], trash: [], activityLog: [] };
+  exitSelectMode();
+  $("#app").classList.remove("active");
+  $("#lockScreen").style.display = "flex";
+  $("#sealIcon").classList.remove("unlocking");
+  initLockScreen();
+}
+
+/* ============================================================
+   RENDERING
+============================================================ */
+function uid(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
+
+function allAccountsFlat(){
+  const out = [];
+  vault.services.forEach(svc => svc.accounts.forEach(acc => out.push({ svc, acc })));
+  return out;
+}
+
+function serviceIcon(name){
+  const n = (name||"").toLowerCase();
+  if(n.includes("mail")||n.includes("gmail")) return "fa-envelope";
+  if(n.includes("netflix")||n.includes("prime")||n.includes("disney")) return "fa-film";
+  if(n.includes("insta")||n.includes("facebook")||n.includes("twitter")||n.includes("x.com")||n.includes("tiktok")) return "fa-hashtag";
+  if(n.includes("bank")||n.includes("pay")) return "fa-building-columns";
+  if(n.includes("wifi")||n.includes("router")) return "fa-wifi";
+  if(n.includes("game")||n.includes("steam")||n.includes("play")) return "fa-gamepad";
+  return "fa-cube";
+}
+
+function favoriteCount(){ return allAccountsFlat().filter(x=>x.acc.pinned).length; }
+
+function renderFolders(){
+  const list = $("#folderList");
+  const total = allAccountsFlat().length;
+  const favCount = favoriteCount();
+  const trashCount = (vault.trash||[]).length;
+  let html = `<li class="folder-item ${activeFolder==='__all__'?'active':''}" data-folder="__all__">
+    <span class="fname"><i class="fa-solid fa-layer-group icon"></i><span class="fname-text">All accounts</span></span>
+    <span class="count-badge">${total}</span></li>`;
+  html += `<li class="folder-item ${activeFolder==='__favorites__'?'active':''}" data-folder="__favorites__">
+    <span class="fname"><i class="fa-solid fa-star icon"></i><span class="fname-text">Favorites</span></span>
+    <span class="count-badge">${favCount}</span></li>`;
+  vault.services
+    .forEach(svc => {
+      const iconHtml = svc.icon
+        ? `<img src="${svc.icon}" alt="" class="icon folder-drag-icon" draggable="true">`
+        : `<i class="fa-solid ${serviceIcon(svc.name)} icon folder-drag-icon" draggable="true"></i>`;
+      html += `<li class="folder-item ${activeFolder===svc.id?'active':''}" data-folder="${svc.id}">
+        <span class="fname">${iconHtml}<span class="fname-text">${escapeHtml(svc.name)}</span></span>
+        <span class="count-badge">${svc.accounts.length}</span></li>`;
+    });
+  html += `<li class="folder-item ${activeFolder==='__trash__'?'active':''}" data-folder="__trash__">
+    <span class="fname"><i class="fa-solid fa-trash icon"></i><span class="fname-text">Trash</span></span>
+    <span class="count-badge">${trashCount}</span></li>`;
+  list.innerHTML = html;
+  list.querySelectorAll(".folder-item").forEach(el => {
+    el.onclick = () => { activeFolder = el.dataset.folder; exitSelectMode(); renderMain(); renderFolders(); };
+  });
+  wireFolderDrag(list);
+}
+
+/* ============================================================
+   SIDEBAR FOLDER ICON DRAG-REORDER
+============================================================ */
+function wireFolderDrag(list){
+  list.querySelectorAll(".folder-item").forEach(el => {
+    const folderId = el.dataset.folder;
+    const isService = folderId !== "__all__" && folderId !== "__favorites__" && folderId !== "__trash__";
+    if(!isService) return;
+    el.addEventListener("dragstart", (e) => { dragSrcFolderId = folderId; el.classList.add("dragging"); e.dataTransfer.effectAllowed="move"; });
+    el.addEventListener("dragend", () => el.classList.remove("dragging"));
+    el.addEventListener("dragover", (e) => { e.preventDefault(); el.classList.add("drag-over"); });
+    el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
+    el.addEventListener("drop", (e) => {
+      e.preventDefault(); el.classList.remove("drag-over");
+      if(!dragSrcFolderId || dragSrcFolderId === folderId) return;
+      const from = vault.services.findIndex(s=>s.id===dragSrcFolderId);
+      const to = vault.services.findIndex(s=>s.id===folderId);
+      if(from<0||to<0) return;
+      const [moved] = vault.services.splice(from,1);
+      vault.services.splice(to,0,moved);
+      logActivity("reorder", `Reordered app "${moved.name}"`);
+      persist(); renderFolders(); renderMain();
+    });
+  });
+}
+
+function escapeHtml(s){
+  return (s||"").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+}
+
+function maskPassword(p){ return "•".repeat(Math.min(p.length, 14)); }
+
+function getVisibleAccounts(){
+  let items = allAccountsFlat();
+  if(activeFolder === "__favorites__") items = items.filter(x => x.acc.pinned);
+  else if(activeFolder !== "__all__") items = items.filter(x => x.svc.id === activeFolder);
+  if(searchTerm){
+    const t = searchTerm.toLowerCase();
+    items = items.filter(x =>
+      x.svc.name.toLowerCase().includes(t) ||
+      (x.acc.contact||"").toLowerCase().includes(t)
+    );
+  }
+  return items;
+}
+
+function itemKey(svcId, accId){ return svcId+"::"+accId; }
+
+function renderMain(){
+  const grid = $("#cardGrid");
+  const empty = $("#emptyState");
+  grid.className = "grid";
+
+  if(activeFolder === "__trash__"){
+    renderTrashView(grid, empty);
+    return;
+  }
+  if(activeFolder === "__all__" && !searchTerm){
+    renderGroupView(grid, empty);
+    return;
+  }
+  renderAccountCards(grid, empty);
+}
+
+/* ---------- Group overview (All accounts) ---------- */
+function renderGroupView(grid, empty){
+  $("#pageTitle").textContent = "All accounts";
+  const svcCount = vault.services.length;
+  $("#pageSub").textContent = `${svcCount} app${svcCount!==1?"s":""} · ${allAccountsFlat().length} account${allAccountsFlat().length!==1?"s":""} stored`;
+  grid.classList.add("group-grid");
+
+  if(vault.services.length === 0){
+    grid.innerHTML = ""; empty.style.display = "block";
+    empty.querySelector("h3").textContent = "No accounts here yet";
+    empty.querySelector("p").textContent = "Add your first login to start filling your vault.";
+    empty.querySelector("i").className = "fa-solid fa-vault";
+    return;
+  }
+  empty.style.display = "none";
+
+  grid.innerHTML = vault.services.map(svc => {
+    const favN = svc.accounts.filter(a=>a.pinned).length;
+    return `
+    <div class="group-card" draggable="true" data-svc="${svc.id}">
+      <div class="app-icon">${svc.icon ? `<img src="${svc.icon}" alt="">` : `<i class="fa-solid ${serviceIcon(svc.name)}"></i>`}</div>
+      <div class="grp-info">
+        <div class="svc">${escapeHtml(svc.name)}</div>
+        <div class="grp-sub">${favN?`<i class="fa-solid fa-star"></i>`:""}${svc.accounts.length} account${svc.accounts.length!==1?"s":""}</div>
+      </div>
+      <i class="fa-solid fa-chevron-right grp-chevron"></i>
+    </div>`;
+  }).join("");
+
+  grid.querySelectorAll(".group-card").forEach(card => {
+    card.onclick = () => { activeFolder = card.dataset.svc; exitSelectMode(); renderFolders(); renderMain(); };
+    card.addEventListener("dragstart", (e) => { dragSrcServiceId = card.dataset.svc; card.classList.add("dragging"); e.dataTransfer.effectAllowed="move"; });
+    card.addEventListener("dragend", () => card.classList.remove("dragging"));
+    card.addEventListener("dragover", (e) => { e.preventDefault(); card.classList.add("drag-over"); });
+    card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
+    card.addEventListener("drop", (e) => {
+      e.preventDefault(); card.classList.remove("drag-over");
+      const targetId = card.dataset.svc;
+      if(!dragSrcServiceId || dragSrcServiceId === targetId) return;
+      const from = vault.services.findIndex(s=>s.id===dragSrcServiceId);
+      const to = vault.services.findIndex(s=>s.id===targetId);
+      if(from<0||to<0) return;
+      const [moved] = vault.services.splice(from,1);
+      vault.services.splice(to,0,moved);
+      logActivity("reorder", `Reordered app "${moved.name}"`);
+      persist(); renderMain();
+    });
+  });
+}
+
+/* ---------- Trash view ---------- */
+function renderTrashView(grid, empty){
+  $("#pageTitle").textContent = "Trash";
+  const items = (vault.trash||[]).slice().sort((a,b)=>b.deletedAt-a.deletedAt);
+  $("#pageSub").textContent = `${items.length} deleted account${items.length!==1?"s":""}`;
+
+  if(items.length === 0){
+    grid.innerHTML = ""; empty.style.display = "block";
+    empty.querySelector("h3").textContent = "Trash is empty";
+    empty.querySelector("p").textContent = "Deleted accounts will show up here for safekeeping.";
+    empty.querySelector("i").className = "fa-solid fa-trash";
+    return;
+  }
+  empty.style.display = "none";
+
+  grid.innerHTML = items.map(t => {
+    const key = "trash::"+t.id;
+    const selected = selectedIds.has(key);
+    return `
+    <div class="card trash-card ${selected?'selected':''}" data-trash="${t.id}">
+      <div class="card-top">
+        <div class="card-app">
+          ${selectMode?`<input type="checkbox" class="select-chk" data-check ${selected?'checked':''}>`:""}
+          <div class="app-icon">${t.svcIcon ? `<img src="${t.svcIcon}" alt="">` : `<i class="fa-solid ${serviceIcon(t.svcName)}"></i>`}</div>
+          <div class="card-titles">
+            <div class="svc">${escapeHtml(t.svcName)}</div>
+            <div class="label">${escapeHtml(t.contact || "—")}</div>
+          </div>
+        </div>
+      </div>
+      <div class="trash-meta"><i class="fa-solid fa-clock"></i> Deleted ${timeAgo(t.deletedAt)}</div>
+      <div class="field-row">
+        <div><div class="field-meta">Password</div><div class="field-val mono">${maskPassword(t.password)}</div></div>
+      </div>
+      <div class="trash-actions">
+        <button class="btn btn-ghost" data-action="restore"><i class="fa-solid fa-rotate-left"></i> Restore</button>
+        <button class="btn btn-danger" data-action="purge"><i class="fa-solid fa-trash-can"></i> Delete forever</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  grid.querySelectorAll(".trash-card").forEach(card => {
+    const tid = card.dataset.trash;
+    const chk = card.querySelector("[data-check]");
+    if(chk) chk.onchange = () => { toggleSelect("trash::"+tid); };
+    card.querySelector('[data-action="restore"]').onclick = () => { restoreFromTrash(tid); renderAll(); showToast("Account restored"); };
+    card.querySelector('[data-action="purge"]').onclick = () => { const before=vault.trash.length; purgeFromTrash(tid); if(vault.trash.length!==before){ renderAll(); showToast("Deleted forever"); } };
+    if(selectMode) card.onclick = (e) => { if(e.target.closest("button")) return; toggleSelect("trash::"+tid); };
+  });
+}
+
+/* ---------- Flat account card views (folder / favorites / search) ---------- */
+function renderAccountCards(grid, empty){
+  const items = getVisibleAccounts();
+  const title = activeFolder === "__favorites__" ? "Favorites" : (activeFolder === "__all__" ? "All accounts" : (vault.services.find(s=>s.id===activeFolder)?.name || "Accounts"));
+  $("#pageTitle").textContent = searchTerm ? `Results for "${searchTerm}"` : title;
+  $("#pageSub").textContent = `${items.length} account${items.length!==1?"s":""} stored`;
+
+  const draggableAllowed = !searchTerm && activeFolder !== "__all__" && activeFolder !== "__favorites__";
+
+  if(items.length === 0){
+    grid.innerHTML = ""; empty.style.display = "block";
+    if(activeFolder === "__favorites__"){
+      empty.querySelector("h3").textContent = "No favorites yet";
+      empty.querySelector("p").textContent = "Use the ⋮ menu on any account to add it here.";
+      empty.querySelector("i").className = "fa-solid fa-star";
+    } else {
+      empty.querySelector("h3").textContent = "No accounts here yet";
+      empty.querySelector("p").textContent = "Add your first login for this app to start filling your vault.";
+      empty.querySelector("i").className = "fa-solid fa-vault";
+    }
+    return;
+  }
+  empty.style.display = "none";
+
+  grid.innerHTML = items.map(({svc, acc}) => {
+    const key = itemKey(svc.id, acc.id);
+    const selected = selectedIds.has(key);
+    return `
+    <div class="card ${acc.pinned?'is-pinned':''} ${selected?'selected':''}" data-svc="${svc.id}" data-acc="${acc.id}">
+      <div class="card-top">
+        <div class="card-app">
+          <div class="app-icon" ${draggableAllowed && !selectMode ? 'draggable="true"' : ''}>${svc.icon ? `<img src="${svc.icon}" alt="">` : `<i class="fa-solid ${serviceIcon(svc.name)}"></i>`}</div>
+          <div class="card-titles">
+            <div class="svc">${escapeHtml(svc.name)}</div>
+            <div class="label">${escapeHtml(acc.contact || "—")}</div>
+          </div>
+        </div>
+        <div class="card-menu">
+          ${selectMode ? `
+          <input type="checkbox" class="select-chk" data-check ${selected?'checked':''}>
+          ` : `
+          <button class="card-menu-btn" data-action="menu"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+          <div class="card-dropdown">
+            <button data-action="select"><i class="fa-solid fa-square-check"></i> Select</button>
+            <button data-action="favorite" class="${acc.pinned?'fav-remove':'fav-add'}"><i class="fa-solid fa-star"></i> ${acc.pinned?'Unfavourite':'Favourite'}</button>
+            <button data-action="edit"><i class="fa-solid fa-pen"></i> Edit</button>
+            ${acc.url ? `<button data-action="visit"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open site</button>` : ""}
+            <button data-action="delete" class="del"><i class="fa-solid fa-trash"></i> Move to trash</button>
+          </div>
+          `}
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <div class="field-meta">Email / Mobile</div>
+          <div class="field-val mono">${escapeHtml(acc.contact || "—")}</div>
+        </div>
+        <div class="field-actions">
+          <button class="mini-btn" data-action="copy-contact" title="Copy"><i class="fa-solid fa-copy"></i></button>
+        </div>
+      </div>
+      <div class="field-row">
+        <div>
+          <div class="field-meta">Password</div>
+          <div class="field-val mono" data-pw-display>${maskPassword(acc.password)}</div>
+        </div>
+        <div class="field-actions">
+          <button class="mini-btn" data-action="toggle-pw" title="Show/hide"><i class="fa-solid fa-eye"></i></button>
+          <button class="mini-btn" data-action="copy-pass" title="Copy password"><i class="fa-solid fa-copy"></i></button>
+        </div>
+      </div>
+      ${acc.notes ? `<div class="field-row"><div><div class="field-meta">Notes</div><div class="field-val" style="max-width:230px; white-space:normal;">${escapeHtml(acc.notes)}</div></div></div>` : ""}
+    </div>
+  `;}).join("");
+
+  // wire card interactions
+  grid.querySelectorAll(".card").forEach(card => {
+    const svcId = card.dataset.svc, accId = card.dataset.acc;
+    const svc = vault.services.find(s=>s.id===svcId);
+    const acc = svc.accounts.find(a=>a.id===accId);
+    const key = itemKey(svcId, accId);
+
+    const chk = card.querySelector("[data-check]");
+    if(chk) chk.onchange = () => toggleSelect(key);
+    if(selectMode) card.addEventListener("click", (e) => { if(e.target.closest("button")) return; toggleSelect(key); });
+
+    if(!selectMode){
+      card.querySelector('[data-action="favorite"]').onclick = () => togglePin(svcId, accId);
+      card.querySelector('[data-action="select"]').onclick = () => enterSelectMode(key);
+
+      card.querySelector('[data-action="menu"]').onclick = (e) => {
+        e.stopPropagation();
+        document.querySelectorAll(".card-dropdown.open").forEach(d => { if(d!==dd) d.classList.remove("open"); });
+        const dd = card.querySelector(".card-dropdown");
+        dd.classList.toggle("open");
+      };
+      card.querySelector('[data-action="edit"]').onclick = () => openEntryModal(svcId, accId);
+      card.querySelector('[data-action="delete"]').onclick = () => deleteAccount(svcId, accId);
+      const visitBtn = card.querySelector('[data-action="visit"]');
+      if(visitBtn) visitBtn.onclick = () => window.open(acc.url.startsWith("http") ? acc.url : "https://"+acc.url, "_blank");
+    }
+
+    const copyContactBtn = card.querySelector('[data-action="copy-contact"]');
+    if(copyContactBtn) copyContactBtn.onclick = () => copyToClipboard(acc.contact, copyContactBtn, "Copied");
+    card.querySelector('[data-action="copy-pass"]').onclick = () => copyToClipboard(acc.password, card.querySelector('[data-action="copy-pass"]'), "Password copied — clipboard clears in 20s");
+
+    const pwDisplay = card.querySelector('[data-pw-display]');
+    let shown = false;
+    card.querySelector('[data-action="toggle-pw"]').onclick = (e) => {
+      shown = !shown;
+      pwDisplay.textContent = shown ? acc.password : maskPassword(acc.password);
+      e.currentTarget.innerHTML = `<i class="fa-solid ${shown?'fa-eye-slash':'fa-eye'}"></i>`;
+    };
+
+    if(draggableAllowed && !selectMode){
+      card.addEventListener("dragstart", (e) => { dragSrcId = key; card.classList.add("dragging"); e.dataTransfer.effectAllowed="move"; });
+      card.addEventListener("dragend", () => card.classList.remove("dragging"));
+      card.addEventListener("dragover", (e) => { e.preventDefault(); card.classList.add("drag-over"); });
+      card.addEventListener("dragleave", () => card.classList.remove("drag-over"));
+      card.addEventListener("drop", (e) => {
+        e.preventDefault(); card.classList.remove("drag-over");
+        if(!dragSrcId || dragSrcId === key) return;
+        const [srcSvcId, srcAccId] = dragSrcId.split("::");
+        if(srcSvcId !== svcId) return; // only reorder within same service
+        const arr = svc.accounts;
+        const from = arr.findIndex(a=>a.id===srcAccId);
+        const to = arr.findIndex(a=>a.id===accId);
+        if(from<0||to<0) return;
+        const [moved] = arr.splice(from,1);
+        arr.splice(to,0,moved);
+        logActivity("reorder", `Reordered accounts in "${svc.name}"`);
+        persist(); renderMain();
+      });
+    }
+  });
+}
+
+document.addEventListener("click", () => $$(".card-dropdown.open").forEach(d=>d.classList.remove("open")));
+
+function renderAll(){ renderFolders(); renderMain(); populateServiceSuggestions(); }
+
+function populateServiceSuggestions(){
+  const dl = $("#serviceSuggestions");
+  dl.innerHTML = vault.services.map(s=>`<option value="${escapeHtml(s.name)}">`).join("");
+}
+
+/* ============================================================
+   TOAST
+============================================================ */
+function showToast(msg, type="ok"){
+  const wrap = $("#toastWrap");
+  const el = document.createElement("div");
+  el.className = "toast" + (type==="warn" ? " warn" : "");
+  el.innerHTML = `<i class="fa-solid ${type==='warn'?'fa-triangle-exclamation':'fa-circle-check'}"></i> ${msg}`;
+  wrap.appendChild(el);
+  setTimeout(() => { el.style.opacity="0"; el.style.transition="opacity .3s"; setTimeout(()=>el.remove(),300); }, 2600);
+}
+
+async function copyToClipboard(text, btnEl, label){
+  try{
+    await navigator.clipboard.writeText(text || "");
+    showToast(label);
+    if(btnEl){
+      const original = btnEl.innerHTML;
+      btnEl.innerHTML = `<i class="fa-solid fa-check"></i>`;
+      btnEl.classList.add("copied");
+      setTimeout(()=>{ btnEl.innerHTML = original; btnEl.classList.remove("copied"); }, 1200);
+    }
+    if(clipboardClearTimer) clearTimeout(clipboardClearTimer);
+    clipboardClearTimer = setTimeout(async () => {
+      try{
+        const current = await navigator.clipboard.readText().catch(()=>null);
+        if(current === text) await navigator.clipboard.writeText("");
+      }catch(e){ /* clipboard read may be blocked — safe to ignore */ }
+    }, 20000);
+  }catch(e){
+    showToast("Couldn't access clipboard — copy manually", "warn");
+  }
+}
+
+/* ============================================================
+   CRUD
+============================================================ */
+function moveAccountToTrash(svcId, accId, {silent=false, skipPersist=false} = {}){
+  const svc = vault.services.find(s=>s.id===svcId);
+  if(!svc) return;
+  const acc = svc.accounts.find(a=>a.id===accId);
+  if(!acc) return;
+  vault.trash.push({
+    id: uid(), originalAccountId: acc.id, originalServiceId: svc.id,
+    svcName: svc.name, svcIcon: svc.icon || null,
+    contact: acc.contact, password: acc.password, url: acc.url, notes: acc.notes,
+    deletedAt: Date.now()
+  });
+  svc.accounts = svc.accounts.filter(a=>a.id!==accId);
+  if(svc.accounts.length===0) vault.services = vault.services.filter(s=>s.id!==svcId);
+  if(!silent) logActivity("trash", `Moved "${acc.contact||svc.name}" (${svc.name}) to trash`);
+  if(!skipPersist) persist();
+  if(activeFolder===svcId && svc.accounts.length===0) activeFolder="__all__";
+}
+
+function deleteAccount(svcId, accId){
+  const svc = vault.services.find(s=>s.id===svcId);
+  const acc = svc.accounts.find(a=>a.id===accId);
+  if(!confirm(`Move "${acc.contact || 'this account'}" from ${svc.name} to trash?`)) return;
+  moveAccountToTrash(svcId, accId);
+  renderAll();
+  showToast("Moved to trash");
+}
+
+function restoreFromTrash(trashId, {silent=false, skipPersist=false} = {}){
+  const idx = vault.trash.findIndex(t=>t.id===trashId);
+  if(idx<0) return;
+  const t = vault.trash[idx];
+  vault.trash.splice(idx,1);
+  addAccountToService(t.svcName, { id: uid(), contact: t.contact, password: t.password, url: t.url, notes: t.notes, updatedAt: Date.now(), pinned:false }, t.svcIcon);
+  if(!silent) logActivity("restore", `Restored "${t.contact||t.svcName}" (${t.svcName})`);
+  if(!skipPersist) persist();
+}
+
+function purgeFromTrash(trashId, {silent=false, skipPersist=false} = {}){
+  const idx = vault.trash.findIndex(t=>t.id===trashId);
+  if(idx<0) return;
+  const t = vault.trash[idx];
+  if(!silent && !confirm(`Permanently delete "${t.contact||t.svcName}"? This can't be undone.`)) return;
+  vault.trash.splice(idx,1);
+  if(!silent) logActivity("purge", `Permanently deleted "${t.contact||t.svcName}" (${t.svcName})`);
+  if(!skipPersist) persist();
+}
+
+function togglePin(svcId, accId){
+  const svc = vault.services.find(s=>s.id===svcId);
+  const acc = svc.accounts.find(a=>a.id===accId);
+  acc.pinned = !acc.pinned;
+  logActivity(acc.pinned?"pin":"unpin", `${acc.pinned?"Pinned":"Unpinned"} "${acc.contact||svc.name}" (${svc.name})`);
+  persist();
+  renderAll();
+  showToast(acc.pinned ? "Added to favorites" : "Removed from favorites");
+}
+
+/* ============================================================
+   SELECT MODE / BULK ACTIONS
+============================================================ */
+function exitSelectMode(){
+  selectMode = false;
+  selectedIds.clear();
+  updateBulkBar();
+}
+
+function toggleSelectMode(){
+  if(activeFolder === "__all__" && !searchTerm) return; // grouped view has no selection
+  selectMode = !selectMode;
+  selectedIds.clear();
+  renderMain();
+  updateBulkBar();
+}
+
+function enterSelectMode(initialKey){
+  if(!selectMode){
+    selectMode = true;
+    selectedIds.clear();
+  }
+  if(initialKey) selectedIds.add(initialKey);
+  renderMain();
+  updateBulkBar();
+}
+
+function toggleSelect(key){
+  if(selectedIds.has(key)){
+    selectedIds.delete(key);
+    if(selectedIds.size === 0){
+      exitSelectMode();
+      renderMain();
+      return;
+    }
+  } else {
+    selectedIds.add(key);
+  }
+  updateBulkBar();
+  renderMain();
+}
+
+function updateBulkBar(){
+  const bar = $("#bulkBar");
+  const n = selectedIds.size;
+  if(!selectMode || n===0){ bar.classList.remove("open"); return; }
+  bar.classList.add("open");
+  $("#bulkCount").textContent = `${n} selected`;
+  const inTrash = activeFolder === "__trash__";
+  $("#bulkFavorite").style.display = inTrash ? "none" : "inline-flex";
+  $("#bulkTrash").style.display = inTrash ? "none" : "inline-flex";
+  $("#bulkRestore").style.display = inTrash ? "inline-flex" : "none";
+  $("#bulkPurge").style.display = inTrash ? "inline-flex" : "none";
+}
+
+$("#bulkCancel").onclick = () => { exitSelectMode(); renderMain(); };
+
+$("#bulkFavorite").onclick = () => {
+  selectedIds.forEach(key => {
+    const [svcId, accId] = key.split("::");
+    const svc = vault.services.find(s=>s.id===svcId);
+    const acc = svc && svc.accounts.find(a=>a.id===accId);
+    if(acc) acc.pinned = true;
+  });
+  logActivity("bulk", `Added ${selectedIds.size} account(s) to favorites`);
+  persist();
+  showToast("Added to favorites");
+  exitSelectMode(); renderAll();
+};
+
+$("#bulkTrash").onclick = () => {
+  if(!confirm(`Move ${selectedIds.size} account(s) to trash?`)) return;
+  selectedIds.forEach(key => { const [svcId, accId] = key.split("::"); moveAccountToTrash(svcId, accId, {silent:true, skipPersist:true}); });
+  logActivity("bulk", `Moved ${selectedIds.size} account(s) to trash`);
+  persist();
+  showToast("Moved to trash");
+  exitSelectMode(); renderAll();
+};
+
+$("#bulkRestore").onclick = () => {
+  selectedIds.forEach(key => { const tid = key.split("::")[1]; restoreFromTrash(tid, {silent:true, skipPersist:true}); });
+  logActivity("bulk", `Restored ${selectedIds.size} account(s) from trash`);
+  persist();
+  showToast("Restored from trash");
+  exitSelectMode(); renderAll();
+};
+
+$("#bulkPurge").onclick = () => {
+  if(!confirm(`Permanently delete ${selectedIds.size} account(s)? This can't be undone.`)) return;
+  selectedIds.forEach(key => { const tid = key.split("::")[1]; purgeFromTrash(tid, {silent:true, skipPersist:true}); });
+  logActivity("bulk", `Permanently deleted ${selectedIds.size} account(s)`);
+  persist();
+  showToast("Deleted forever");
+  exitSelectMode(); renderAll();
+};
+
+let pendingIcon = null; // favicon URL auto-detected for the service tied to this modal session
+
+function extractDomain(input){
+  if(!input) return null;
+  let u = input.trim();
+  if(!u) return null;
+  if(!/^https?:\/\//i.test(u)) u = "https://" + u;
+  try{
+    const host = new URL(u).hostname.replace(/^www\./,"");
+    return host || null;
+  }catch(e){ return null; }
+}
+
+function autoDetectIcon(){
+  const domain = extractDomain($("#f_url").value) || extractDomain($("#f_service").value);
+  if(domain) pendingIcon = `https://www.google.com/s2/favicons?sz=64&domain=${domain}`;
+}
+
+function openEntryModal(svcId=null, accId=null){
+  editingEntry = svcId && accId ? {svcId, accId} : null;
+  $("#modalTitle").textContent = editingEntry ? "Edit account" : "Add account";
+  pendingIcon = null;
+  if(editingEntry){
+    const svc = vault.services.find(s=>s.id===svcId);
+    const acc = svc.accounts.find(a=>a.id===accId);
+    $("#f_service").value = svc.name;
+    $("#f_contact").value = acc.contact || "";
+    $("#f_password").value = acc.password || "";
+    $("#f_url").value = acc.url || "https://";
+    $("#f_notes").value = acc.notes || "";
+    pendingIcon = svc.icon || null;
+  } else {
+    $("#entryForm").reset();
+    $("#f_url").value = "https://";
+    if(activeFolder !== "__all__"){
+      const svc = vault.services.find(s=>s.id===activeFolder);
+      if(svc){ $("#f_service").value = svc.name; pendingIcon = svc.icon || null; }
+    }
+  }
+  $("#f_password").type = "password";
+  $("#togglePassVis").innerHTML = `<i class="fa-solid fa-eye"></i>`;
+  evaluateStrength($("#f_password").value);
+  $("#entryModalOverlay").classList.add("open");
+  setTimeout(()=>$("#f_service").focus(), 50);
+}
+
+$("#f_url").addEventListener("blur", (e) => {
+  let v = e.target.value.trim();
+  if(v && v !== "https://" && !/^https?:\/\//i.test(v)) e.target.value = "https://" + v;
+  autoDetectIcon();
+});
+$("#f_service").addEventListener("blur", () => { if(!pendingIcon) autoDetectIcon(); });
+
+function closeEntryModal(){ $("#entryModalOverlay").classList.remove("open"); editingEntry = null; }
+
+$("#entryForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const serviceName = $("#f_service").value.trim();
+  const contact = $("#f_contact").value.trim();
+  const password = $("#f_password").value;
+  let url = $("#f_url").value.trim();
+  if(url === "https://") url = "";
+  const notes = $("#f_notes").value.trim();
+  if(!serviceName || !password || !contact){ showToast("Service, contact, and password are required", "warn"); return; }
+
+  if(editingEntry){
+    const svcOld = vault.services.find(s=>s.id===editingEntry.svcId);
+    const acc = svcOld.accounts.find(a=>a.id===editingEntry.accId);
+    if(svcOld.name.toLowerCase() !== serviceName.toLowerCase()){
+      svcOld.accounts = svcOld.accounts.filter(a=>a.id!==acc.id);
+      if(svcOld.accounts.length===0) vault.services = vault.services.filter(s=>s.id!==svcOld.id);
+      addAccountToService(serviceName, {...acc, contact, password, url, notes}, pendingIcon);
+    } else {
+      Object.assign(acc, {contact, password, url, notes, updatedAt: Date.now()});
+      if(pendingIcon) svcOld.icon = pendingIcon;
+    }
+  } else {
+    addAccountToService(serviceName, { id: uid(), contact, password, url, notes, updatedAt: Date.now(), pinned:false }, pendingIcon);
+  }
+  logActivity(editingEntry?"edit":"add", `${editingEntry?"Edited":"Added"} "${contact}" (${serviceName})`);
+  await persist();
+  closeEntryModal();
+  renderAll();
+  showToast("Account saved");
+});
+
+function addAccountToService(serviceName, accObj, iconUrl){
+  let svc = vault.services.find(s=>s.name.toLowerCase()===serviceName.toLowerCase());
+  if(!svc){ svc = { id: uid(), name: serviceName, icon: iconUrl || null, accounts: [] }; vault.services.push(svc); }
+  else if(iconUrl) svc.icon = iconUrl;
+  svc.accounts.push(accObj);
+}
+
+/* ============================================================
+   PASSWORD STRENGTH
+============================================================ */
+function evaluateStrength(pw){
+  const circle = $("#strengthCircle");
+  const text = $("#strengthText");
+  const sub = $("#strengthSub");
+  if(!pw){
+    circle.style.strokeDashoffset = 94.2;
+    circle.style.stroke = "var(--border)";
+    text.textContent = "Enter a password"; text.style.color="var(--text-dim)";
+    sub.textContent = "Strength will appear here";
+    return;
+  }
+  let score = 0;
+  if(pw.length >= 8) score++;
+  if(pw.length >= 12) score++;
+  if(pw.length >= 16) score++;
+  if(/[A-Z]/.test(pw)) score++;
+  if(/[0-9]/.test(pw)) score++;
+  if(/[^A-Za-z0-9]/.test(pw)) score++;
+  const pct = Math.min(score/6, 1);
+  circle.style.strokeDashoffset = 94.2 * (1-pct);
+  let label, color;
+  if(pct < .34){ label="Weak"; color="var(--danger)"; }
+  else if(pct < .67){ label="Fair"; color="var(--amber)"; }
+  else if(pct < .9){ label="Strong"; color="var(--success)"; }
+  else { label="Excellent"; color="var(--success)"; }
+  circle.style.stroke = color;
+  text.textContent = label; text.style.color = color;
+  sub.textContent = `${pw.length} characters`;
+}
+
+$("#f_password").addEventListener("input", (e) => evaluateStrength(e.target.value));
+
+$("#togglePassVis").onclick = () => {
+  const input = $("#f_password");
+  const show = input.type === "password";
+  input.type = show ? "text" : "password";
+  $("#togglePassVis").innerHTML = `<i class="fa-solid ${show?'fa-eye-slash':'fa-eye'}"></i>`;
+};
+
+/* ============================================================
+   EXPORT / IMPORT
+============================================================ */
+$("#btnExport").onclick = async () => {
+  logActivity("export", "Exported encrypted backup");
+  await persist();
+  const meta = getMeta();
+  const backup = { meta, cipher: getCipher(), exportedAt: new Date().toISOString(), app:"VaultX-Backup" };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type:"application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `vault-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  showToast("Encrypted backup downloaded");
+};
+
+$("#btnImport").onclick = () => $("#importFile").click();
+$("#importFile").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const data = JSON.parse(reader.result);
+      if(!data.meta || !data.cipher) throw new Error("bad format");
+      if(!confirm("Importing will replace the vault currently stored on this device. Continue?")) return;
+      setMeta(data.meta);
+      setCipher(data.cipher);
+      showToast("Backup imported — please unlock with its master password");
+      lockVault();
+    }catch(err){
+      showToast("Invalid backup file", "warn");
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
+});
+
+/* ============================================================
+   CHANGE MASTER PASSWORD
+============================================================ */
+$("#btnChangePw").onclick = () => { $("#changePwOverlay").classList.add("open"); $("#cpError").textContent=""; };
+$("#closeChangePw").onclick = $("#cancelChangePw").onclick = () => $("#changePwOverlay").classList.remove("open");
+$("#submitChangePw").onclick = async () => {
+  const cur = $("#cp_current").value, next = $("#cp_new").value, conf = $("#cp_confirm").value;
+  const err = $("#cpError");
+  const meta = getMeta();
+  try{
+    const curKey = await deriveKey(cur, meta.salt);
+    await decryptVault(getCipher(), curKey, meta.iv); // validates current pw
+  }catch(e){ err.textContent = "Current password is incorrect."; return; }
+  if(next.length < 6){ err.textContent = "New password must be at least 6 characters."; return; }
+  if(next !== conf){ err.textContent = "New passwords do not match."; return; }
+  const salt = newSalt(), iv = newIv();
+  sessionKey = await deriveKey(next, salt);
+  setMeta({ salt, iv, hasVault:true });
+  logActivity("pwchange", "Master password changed");
+  await persist();
+  $("#changePwOverlay").classList.remove("open");
+  showToast("Master password updated");
+};
+
+/* ============================================================
+   SEARCH / THEME / MODALS / MISC WIRING
+============================================================ */
+$("#searchInput").addEventListener("input", (e) => { searchTerm = e.target.value.trim(); renderMain(); });
+$("#addAccountBtn").onclick = () => openEntryModal();
+$("#closeModal").onclick = $("#cancelModal").onclick = closeEntryModal;
+$("#entryModalOverlay").addEventListener("click", (e) => { if(e.target.id==="entryModalOverlay") closeEntryModal(); });
+$("#changePwOverlay").addEventListener("click", (e) => { if(e.target.id==="changePwOverlay") $("#changePwOverlay").classList.remove("open"); });
+$("#lockNowBtn").onclick = () => lockVault();
+$("#unlockBtn").onclick = handleUnlock;
+$("#masterInput").addEventListener("keydown", (e) => { if(e.key==="Enter") handleUnlock(); });
+$("#masterInputConfirm").addEventListener("keydown", (e) => { if(e.key==="Enter") handleUnlock(); });
+
+function applyTheme(t){
+  document.body.setAttribute("data-theme", t);
+  $("#themeToggle").innerHTML = `<i class="fa-solid ${t==='dark'?'fa-moon':'fa-sun'}"></i>`;
+  localStorage.setItem(THEME_KEY, t);
+}
+$("#themeToggle").onclick = () => {
+  const cur = document.body.getAttribute("data-theme");
+  applyTheme(cur==="dark" ? "light" : "dark");
+};
+applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+
+/* ============================================================
+   ACTIVITY LOG MODAL
+============================================================ */
+function renderActivityLog(){
+  const list = $("#activityList");
+  const log = vault.activityLog || [];
+  if(log.length === 0){
+    list.innerHTML = `<div class="activity-empty">No activity recorded yet.</div>`;
+    return;
+  }
+  list.innerHTML = log.map(a => `
+    <div class="activity-row">
+      <i class="fa-solid ${ACTIVITY_ICONS[a.type] || 'fa-circle-info'}"></i>
+      <div>
+        <div class="act-msg">${escapeHtml(a.message)}</div>
+        <div class="act-time">${timeAgo(a.ts)}</div>
+      </div>
+    </div>`).join("");
+}
+$("#btnActivityLog").onclick = () => { renderActivityLog(); $("#activityOverlay").classList.add("open"); };
+$("#closeActivity").onclick = () => $("#activityOverlay").classList.remove("open");
+$("#activityOverlay").addEventListener("click", (e) => { if(e.target.id==="activityOverlay") $("#activityOverlay").classList.remove("open"); });
+$("#clearActivity").onclick = () => {
+  if(!confirm("Clear the entire activity log? This can't be undone.")) return;
+  vault.activityLog = [];
+  persist();
+  renderActivityLog();
+  showToast("Activity log cleared");
+};
+
+/* ============================================================
+   KEYBOARD SHORTCUTS
+============================================================ */
+$("#shortcutsBtn").onclick = () => $("#shortcutsOverlay").classList.add("open");
+$("#closeShortcuts").onclick = () => $("#shortcutsOverlay").classList.remove("open");
+$("#shortcutsOverlay").addEventListener("click", (e) => { if(e.target.id==="shortcutsOverlay") $("#shortcutsOverlay").classList.remove("open"); });
+
+document.addEventListener("keydown", (e) => {
+  if(!$("#app").classList.contains("active")) return;
+  const inField = /input|textarea|select/i.test(document.activeElement.tagName);
+
+  if(e.key === "Escape"){
+    if($("#entryModalOverlay").classList.contains("open")) closeEntryModal();
+    else if($("#changePwOverlay").classList.contains("open")) $("#changePwOverlay").classList.remove("open");
+    else if($("#activityOverlay").classList.contains("open")) $("#activityOverlay").classList.remove("open");
+    else if($("#shortcutsOverlay").classList.contains("open")) $("#shortcutsOverlay").classList.remove("open");
+    else if(selectMode) { exitSelectMode(); renderMain(); }
+    return;
+  }
+  const mod = e.ctrlKey || e.metaKey;
+  if(mod && e.key.toLowerCase()==="f"){ e.preventDefault(); $("#searchInput").focus(); }
+  else if(mod && e.key.toLowerCase()==="n" && !inField){ e.preventDefault(); openEntryModal(); }
+  else if(mod && e.shiftKey && e.key.toLowerCase()==="s"){ e.preventDefault(); toggleSelectMode(); }
+  else if(mod && e.key.toLowerCase()==="l" && !inField){ e.preventDefault(); lockVault(); }
+});
+
+/* ============================================================
+   PWA SUPPORT (manifest + service worker, best-effort)
+============================================================ */
+if("serviceWorker" in navigator){
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* offline caching unavailable (e.g. file:// or missing sw.js) — app still works fine */ });
+  });
+}
+
+/* ============================================================
+   BOOT
+============================================================ */
+initLockScreen();
+})();
+</script>
+</body>
+</html>
